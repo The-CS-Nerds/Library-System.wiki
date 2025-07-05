@@ -1,5 +1,4 @@
 # Installation
-***
 ## Docker Compose (recommended)
 The frontend and backend of the system are divided into separate Docker containers. **They will NOT function separately!**
 A `compose.json` file is provided for use with `docker-compose` - you should be able to use this to start the containers easily.
