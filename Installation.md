@@ -12,7 +12,7 @@ First, clone our repo locally, replacing `<branch-name>` with the release you wa
 `git clone --branch <branch-name> https://github.com/The-CS-Nerds/Library-System.git`
 
 You must provide a database password for the Postgres DB. (in future, there will be an automated tool for this)
-`export DB_PASS="<your-password>"
+`export DB_PASS="<your-password>"`
 You do not need to store this password anywhere - however, it must be present in the environment variable `DB_PASS` when you start the containers.
 
 CD into the directory you cloned and run:
