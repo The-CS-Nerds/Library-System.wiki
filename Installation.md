@@ -24,3 +24,9 @@ This should automatically build the frontend and backend containers, and fetch t
 **This is an unsupported configuration. Our containers are designed to work together using compose, and substantial code editing may be required.**
 You can build individual containers by CD'ing into their directories and running:
 `docker build` as you would for a normal container.
+
+# Setup
+We recommend you set up various security features.
+## ufw
+Please make it so that only ports for the webapp are accessable. For security, it is recommended that you make only one computer able to access the server.
+## fail2ban
