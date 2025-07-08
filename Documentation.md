@@ -150,3 +150,36 @@ log.setLevel(logging.INFO)
 log.info('Initiating policySetup.py')
 ```
 This retrieves the current logging system and starts logging to it
+```python
+MODEL_PATH   = Path(__file__).parent / "model.conf"
+POLICY_PATH = Path(__file__).parent / "policy.csv"
+```
+This sets the paths of `model.conf` and `policy.csv` as variables
+```python
+DSN = f"postgresql+psycopg://{"casbin_login"}:{os.environ["CASBIN_LOGIN_PASS"]}@{os.environ["DB_HOST"]}:{os.environ["DB_PORT"]}/{os.environ["DB_NAME"]}"
+```
+This creates a variable for all required data to log onto the Postgres db
+```python
+engine  = create_engine(DSN, future=True)
+DSN.delete()
+adapter = Adapter(engine)
+```
+This configures an engine, deletes `DSN` after use and then makes an adapter based off that engine
+```python
+enforcer = Enforcer(str(MODEL_PATH), adapter, auto_save=False)
+enforcer.load_policy()
+db_enforcer = Enforcer(str(MODEL_PATH), adapter, auto_save=False)
+file_enforcer = Enforcer(str(MODEL_PATH), str(POLICY_PATH))
+```
+This creates a casbin enforcer based on `MODEL_PATH` and then creates db and file enforcers
+```python
+for rule in file_enforcer.get_policy():
+    if not db_enforcer.has_policy(*rule):
+        db_enforcer.add_policy(*rule)
+for link in file_enforcer.get_named_grouping_policy():
+    if not db_enforcer.has_grouping_policy(*link):
+        db_enforcer.add_grouping_policy(*link)
+```
+This gets all of the rules and users in `policy.csv` and writes them to casbin
+
+
