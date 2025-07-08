@@ -333,5 +333,44 @@ This code runs the SQL command
         log.error("User is not authorized to perform this action")
 ```
 Should the user not be authorised to perform this command, an error is raised
+#### `requirements.in` and `requirements.txt`:
+These files are for listing requirements. `requirements.txt` is created using the command `pip-compile --generate-hashes requirements.in`
+### frontend:
+This folder is for storing fronted source code
+#### `__main__.py`:
+```python
+from flask import Flask
+import logging, sys
+import requests
+```
+This imports the usualls
+```python
+log = logging.getLogger(__name__)
+log_handler = logging.StreamHandler(sys.stdout)
 
+formatter = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
+log_handler.setFormatter(formatter)
+
+log.addHandler(log_handler)
+log.setLevel(20)
+```
+This sets up logging
+```python
+if __name__ == "__main__":
+    log.info('Creating Flask app...')
+
+    # Create a flask app
+    app = Flask(__name__)
+    log.info('Created Flask app.')
+
+    log.info('Creating page decorators...')
+    # Create a home page
+    @app.route("/")
+    def index():
+        return "<p>Under Construction</p>"
+
+    log.info('Created page decorators.')
+    log.info('Frontend exited.')
+```
+This creates basic "Under Construction" response
 
