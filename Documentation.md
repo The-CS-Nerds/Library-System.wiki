@@ -259,5 +259,79 @@ USER appuser
 ADD ./* ./
 ```
 Creates a default user for the code to run in
+#### `db.py`:
+```python
+import logging
+import psycopg
+import os
+
+from casbin import Enforcer
+```
+This imports all of the usuals
+```python
+log = logging.getLogger(__name__)
+```
+This sets up logging
+```python
+db_pass = os.environ['DB_PASS']
+```
+This sets the `db_pass` variable to the environment variable set in `docker-entrypoint.sh`
+```python
+def sendSQLCommand(command, userID, table, verified = True, fetch = 1): # NO USER INPUT SHOULD BE SENT DIRECTLY HERE
+```
+Defines the `sendSQLCommand` function
+```python
+    verb = command.strip().split()[0].upper()
+    action_map = {
+        "SELECT": "read",
+        "INSERT": "write",
+        "UPDATE": "write",
+        "DELETE": "delete", #@HippoProgrammer Please update this as I know not much SQL
+    }
+    action = action_map.get(verb)
+```
+This strips the first word of the SQL command and checks it in the `action_map` dictionary. This then will tell casbin what the command will do
+```python
+    if Enforcer.enforce(userID, table, "*", action, verified):
+        log.debug("User is authorized to perform this action")
+        log.info('Connecting to postgres DB...')
+        with psycopg.connect(f"postgres://library:{db_pass}@db:5432/library") as conn: # create a connection to the db
+            db_pass.delete()
+```
+This then checks with casbin if the user is authorised (not authenticated) to perform the action. If so, a new connection is created and the `db_pass` variable is deleted
+```python
+            try:
+                log.info('Connected to postgres DB.')
+                log.info('Opening cursor...')
+                with conn.cursor() as cur: # open a cursor
+                    log.info('Opened cursor.')
+                    cur.execute(command)
+                    log.info('Sent command.')
+                    if fetch == 1:
+                        return cur.fetchone()
+                    elif fetch > 1:
+                       return cur.fetchmany(fetch)
+                    elif fetch == 0:
+                        return None
+                    elif fetch == -1:
+                        return cur.fetchall()
+                    else:
+                        raise APIException('Invalid fetch value provided to sendSQLCommand.')
+            except Exception as e:
+                conn.rollback()
+                log.error(e)
+            else:
+                conn.commit()
+                log.info('Committed.')
+            finally:
+                conn.close()
+                log.info('Connection closed.')
+```
+This code runs the SQL command
+```python
+    else:
+        log.error("User is not authorized to perform this action")
+```
+Should the user not be authorised to perform this command, an error is raised
 
 
