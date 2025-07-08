@@ -181,5 +181,62 @@ for link in file_enforcer.get_named_grouping_policy():
         db_enforcer.add_grouping_policy(*link)
 ```
 This gets all of the rules and users in `policy.csv` and writes them to casbin
+#### `__main__.py`:
+```python
+import yaml
+import logging
+import time
+import sys
+from flask import Flask
+from flask_restful import Resource, Api
 
+import db
+```
+This imports the usuals
+```python
+log = logging.getLogger(__name__)
+log_handler = logging.StreamHandler(sys.stdout)
+
+formatter = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
+log_handler.setFormatter(formatter)
+
+log.addHandler(log_handler)
+log.setLevel(logging.INFO)
+```
+This sets up logging
+```python
+log.info('Creating Flask API...')
+app = Flask(__name__)
+api = Api(app)
+```
+This sets up a Flask API app (fully set up at a later point)
+```python
+class getBookByISBN(Resource):
+    def get(self, isbn):
+        return db.getBookData(isbn = int(isbn))
+```
+This creates a `getBookByISBN` class to find books by their isbn using the `.get(self, isbn)` function
+```python
+class getBookByName(Resource):
+    def get(self, name):
+        return db.getBookData(name = str(name))
+```
+This creates a `getBookByName` class to find books by their name using the `.get(self, name)` function
+```python
+class getBookByID(Resource):
+    def get(self, id):
+        return db.getBookData(id = int(id))
+```
+This creates a `getBookByID` class to find books by their name using the `.get(self, id)` function
+```python
+api.add_resource(getBookByISBN, '/Book/getByISBN')
+api.add_resource(getBookByName, '/Book/getByName')
+api.add_resource(getBookByID, '/Book/getByID')
+```
+This adds the `getBookByISBN`, `getBookByName` and `getBookByID` classes to the api
+```python
+if __name__ == '__main__':
+    app.run()
+```
+Runs the api
 
