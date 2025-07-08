@@ -239,4 +239,25 @@ if __name__ == '__main__':
     app.run()
 ```
 Runs the api
+#### `backend.dockerfile`:
+```dockerfile
+FROM python:3-alpine3.21
+```
+Builds this image from python-alpine3.21 (a slimmed-down docker python image)
+```dockerfile
+WORKDIR /src
+
+COPY requirements.txt requirements.txt
+RUN pip install --no-cache-dir --require-hashes --force-reinstall -r requirements.txt
+```
+Sets its directory to `src` and builds all required dependencies securely by using the `--require-hashes` flag 
+```dockerfile
+RUN adduser --disabled-password --gecos '' appuser \
+ && chown -R appuser /src
+USER appuser
+
+ADD ./* ./
+```
+Creates a default user for the code to run in
+
 
