@@ -93,19 +93,60 @@ The service that is the basis of the entire system
 
 [request_definition]
 r = sub, tbl, obj, act, verified # needs to be changed later on
-
+```
+The `[request_definition]` block defines which arguments an enforcer needs to tell if the request is authorised or not
+```sql
 [policy_definition]
 p = sub, tbl, obj, act, verified # needs to be changed later on
-
+```
+This is the same as `[request_definition]` and tells us what to put in `policy.csv`
+```sql
 [role_definition]
 g = _, _, _, _, _, _ # unique id, student id, name, email, role, password
-
+```
+`[role_definition]` defines what data constitutes a user
+```sql
 [policy_effect]
 e = some(where (p.eft == allow))
-
+```
+`[policy_effect]` defines what can be called in a piece of code
+```sql
 [matchers]
 m = g(r.sub, p.sub)           &&
     r.tbl == p.tbl            &&
     r.obj == p.obj            &&
     r.act == p.act
 ```
+`[matchers]` tells casbin what request arguments are equal to policy arguments
+##### `policy.csv`:
+```csv
+p,librarian,books,book,add,True
+p,librarian,books,book,delete,True
+p,librarian,loans,loan,add,True
+p,librarian,loans,loan,delete,True
+p,student,books,book,read,True
+p,admin,*,*,*,True
+g,000000,0000,admin,admin,root
+```
+This file defines pre-determined roles and users and id dealt with in `policySetup.py`
+##### `policySetup.py`:
+```python
+from pathlib import Path
+import logging
+import sys
+import os
+from casbin import Enforcer, persist
+from casbin_sqlalchemy_adapter import Adapter
+from sqlalchemy import create_engine
+```
+This imports all required dependencies
+```python
+log = logging.getLogger(__name__)
+log_handler = logging.StreamHandler(sys.stdout)
+
+log.addHandler(log_handler)
+log.setLevel(logging.INFO)
+
+log.info('Initiating policySetup.py')
+```
+This retrieves the current logging system and starts logging to it
