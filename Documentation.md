@@ -258,7 +258,7 @@ USER appuser
 
 ADD ./* ./
 ```
-Creates a default user for the code to run in
+Creates a default user for the code to run as
 #### `db.py`:
 ```python
 import logging
@@ -373,4 +373,167 @@ if __name__ == "__main__":
     log.info('Frontend exited.')
 ```
 This creates basic "Under Construction" response
+#### `frontend.dockerfile`:
+```bash
+FROM python:3-alpine3.21
+```
+Builds this image from python-alpine3.21 (a slimmed-down docker python image)
+```dockerfile
+WORKDIR /src
+
+COPY requirements.txt requirements.txt
+RUN pip install --no-cache-dir --require-hashes --force-reinstall -r requirements.txt
+```
+Sets its directory to `src` and builds all required dependencies securely by using the `--require-hashes` flag 
+```dockerfile
+RUN adduser --disabled-password --gecos '' appuser \
+ && chown -R appuser /src
+USER appuser
+
+ADD ./* ./
+```
+Creates a default user for the code to run as
+#### `requirements.in` and `requirements.txt`:
+These files are for listing requirements. `requirements.txt` is created using the command `pip-compile --generate-hashes requirements.in`
+# `.gitignore`
+```gitignore
+logs/**
+config/*.yaml
+!config/example*
+secrets/
+*/__pycache__/**
+```
+A github file that stops logs, config, secrets and pycache from being pushed to git
+# `compose.yaml`:
+A docker file that tells docker what to do when you run `docker compose up`
+```bash
+services:
+  frontend:
+    entrypoint: ["docker-entrypoint.sh"] # Frontend webapp
+    container_name: frontend
+    #image: library-system/frontend
+    build: 
+      context: ./src/frontend # Container is built dynamically from source
+      dockerfile: frontend.Dockerfile
+    ports: # Ports where webapp will run
+      - "443:443" # HTTPS traffic for serving webapp
+    networks:
+      - backend
+      - casdoor
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+    command: ["python","/src/__main__.py"]
+```
+Sets up the frontend container to build off `src/frontend/frontend.Dockerfile` with `HTTPS` ports `443:443`. It links it to the `casdoor` and `backend` networks and will restart unless it is stopped or backend is not running. It is configured with entrypoint `docker-entrypoint.sh` which will run before container build.
+```bash
+  backend: # Backend
+    entrypoint: ["docker-entrypoint.sh"]
+    container_name: backend
+    #image: library-system/backend
+    build: 
+      context: ./src/backend # Container is built dynamically from source
+      dockerfile: backend.Dockerfile
+    networks:
+      - backend
+      - db
+      - casdoor
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+    command: ["python","/src/__main__.py"]
+    secrets:
+      - db_pass
+    depends_on:
+      db:
+        condition: service_healthy
+```
+This sets up the `backend` container based on `src/backend/backend.dockerfile` running, connected to `backend`, `db` and `casdoor` in networks and depending on the `db` container being healthy. It is configured with entrypoint `docker-entrypoint.sh` which will run before container build.
+```bash
+  db: # Database
+    image: postgres:17.5-alpine3.21  # Using alpine Postgres image
+    networks:
+      - db
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - db-init:/docker-entrypoint-initdb.d:ro # Init scripts for postgres
+    environment:
+      POSTGRES_USER:     library
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_pass   
+      POSTGRES_DB:       library
+
+    secrets:
+      - db_pass
+      - casbin_login_pass
+
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "library"]
+      interval: 10s
+      retries: 5
+```
+This sets up the `db` container which runs `postgres:17.5-alpine3.21`. It mounts 2 volumes: `pgdata` and `db-init`, the latter provides the initiation `.sql` scripts.
+```bash
+  casdoor:
+    image: casbin/casdoor:v1.960.0
+    networks:
+      - casdoor
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+      
+networks:
+  backend:
+    driver: bridge
+  db:
+    driver: bridge
+  casdoor:
+    driver: bridge
+
+volumes:
+  pgdata:
+  db-init:
+
+secrets:
+  casbin_login_pass:
+    file: ./secrets/casbin_login_pass.txt
+  db_pass:
+    file: ./secrets/db_pass.txt
+```
+This sets up the casdoor container which has not been configured or integrated yet.
+# `dbKeyGen.py`:
+```python
+from secrets import token_urlsafe
+import os
+
+os.makedirs("secrets", exist_ok=True)
+
+with open("secrets/db_pass.txt", "w") as f:
+    f.write(token_urlsafe(512))
+
+with open("secrets/casbin_login_pass.txt", "w") as f:
+    f.write(token_urlsafe(512))
+```
+This code creates a secrets directory and writes 2 512 byte passwords to them.
+# `docker-entrypoint.sh`:
+```bash
+set -euo pipefail#
+
+python3 dbKeyGen.py
+
+export DB_PASS="$(< /run/secrets/db_pass)"
+export CASBIN_LOGIN_PASS="$(< /run/secrets/casbin_login_pass)"
+
+export DB_HOST="${DB_HOST:-localhost}"
+export DB_PORT="${DB_PORT:-5432}"
+export DB_NAME="${DB_NAME:-library}"
+
+exec /usr/local/bin/docker-entrypoint.sh "$@"
+
+delete /run/secrets/db_pass
+```
+This is a `docker-entrypoint` script that runs `dbKeyGen.py` and exports the values it generates to env variables
 
