@@ -1,0 +1,1 @@
+This is the backend for [Library System](https://github.com/The-CS-Nerds/Library-System), it is a custom docker container running alpine linux and serves a partially constructed API for fronted to use.
